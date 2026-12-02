@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sausage Sizzle Hero</title>
+<meta name="description" content="Run the weekend sausage sizzle stand. Light the barbie, fry the onions, turn the snags, hand them over with the right sauce.">
+<meta name="theme-color" content="#0b5e3a">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌭</text></svg>">
+<style>
+  :root { --green:#0b5e3a; --red:#d62b1f; --bun:#f2c27b; --ink:#1b1b1b; }
+  * { box-sizing:border-box; margin:0; }
+  html,body { height:100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--green); color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+    text-align:center;
+  }
+  main { max-width: 420px; width:100%; }
+  .grill { font-size: 84px; line-height:1; animation: sizzle 1.2s ease-in-out infinite; }
+  @keyframes sizzle { 0%,100%{transform:rotate(-4deg)} 50%{transform:rotate(4deg)} }
+  h1 { font-size: clamp(2rem, 9vw, 2.8rem); margin:16px 0 8px; letter-spacing:-.02em; }
+  h1 span { color: var(--bun); }
+  p { opacity:.9; line-height:1.5; }
+  .tag {
+    display:inline-block; margin-top:24px; padding:10px 18px; border-radius:999px;
+    background: var(--red); font-weight:700; font-size:.95rem;
+  }
+  footer { margin-top:40px; font-size:.75rem; opacity:.6; }
+</style>
+</head>
+<body>
+<main>
+  <div class="grill" aria-hidden="true">🌭</div>
+  <h1>Sausage Sizzle <span>Hero</span></h1>
+  <p>Set up the marquee, light the barbie, onions first, turn those snags — and don't you dare forget the sauce.</p>
+  <div class="tag">Firing up soon</div>
+  <footer>sausagesizzlehero.com</footer>
+</main>
+</body>
+</html>
