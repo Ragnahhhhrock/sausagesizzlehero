@@ -1,1 +1,2 @@
 ﻿16 Dec 2026 — Mobile design comparison. Original hero.png generated with OpenAI ImageGen for this project. Edge 390x844 frames reviewed, sample state transitions tested in Node. No production changes.
+Warehouse selected. Original public/hero.png generated with OpenAI ImageGen from the concept, with bun, onions and sauce. Official 30products30days.com dark badge. Edge menu and start tested at 320x568, 390x844 and 1366x768. Owner approved ongoing live releases.
