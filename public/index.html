@@ -278,6 +278,24 @@ function addSnag(i){
 }
 function freeBread(){for(var j=0;j<nBreads();j++)if(!G.breads[j])return j;return -1}
 function reselect(){if(G.breads[G.sel])return;for(var j=0;j<nBreads();j++)if(G.breads[j]){G.sel=j;return}G.sel=0}
+function grillAction(s){
+  if(!s)return 'load';
+  if(s.flip>0)return 'busy';
+  if(s.burnt)return 'clear';
+  return s.top>=50&&s.bot>=50?'lift':'flip';
+}
+// Each sweep repeats only the starting action, once per slot.
+function sweep(x,y){
+  if(!ptr.stroke||paused||G.over)return;
+  const h=hit(x,y);
+  if(!h||h.k!=='snag'||ptr.seen.has(h.i))return;
+  const s=G.snags[h.i];
+  if(grillAction(s)!==ptr.stroke||ptr.stroke==='busy')return;
+  if(ptr.stroke==='flip'&&s.bot<ZLO)return;
+  if(ptr.stroke==='lift'&&freeBread()<0)return;
+  ptr.seen.add(h.i);
+  tapSnag(h.i);
+}
 function tapSnag(i){
   var s=G.snags[i],p=L.slots[i];
   if(!s){addSnag(i);return}
@@ -287,12 +305,17 @@ function tapSnag(i){
     var j=freeBread();if(j<0){toast('Bread board is full. Serve some orders!');SFX.bad();return}
     var q=(sideScore(s.bot)+sideScore(s.top))/2,perf=s.bot>=ZLO&&s.bot<=ZHI+4&&s.top>=ZLO&&s.top<=ZHI+4;
     G.breads[j]={snag:{q:q,c:stop(SNAG_ST,(s.bot+s.top)/2)},onion:null,sauce:null,drink:null,pop:.25};G.sel=j;G.snags[i]=null;
-    if(perf){G.stats.perfect++;comboUp();pop('PERFECT!',p.x,p.y-22,'#f2b705',1,22);SFX.perfect()}else{SFX.pull();if(q<.6)pop(s.bot>86||s.top>86?'A bit charred':'Bit pale',p.x,p.y-22,'#ffd9a8',1,17)}
+    if(perf && ptr.down && ptr.stroke==='lift' && ++ptr.perfectLifts===2){
+      G.breads[j].snag.batch=true;
+      toast('Double lift! Serve this snag for +$2');
+      sparks(p.x,p.y,18,'#7fffc4');
+    }
+    if(perf){sparks(p.x,p.y,14,'#ffdb55');G.stats.perfect++;comboUp();pop('PERFECT!',p.x,p.y-22,'#f2b705',1,22);SFX.perfect()}else{SFX.pull();if(q<.6)pop(s.bot>86||s.top>86?'A bit charred':'Bit pale',p.x,p.y-22,'#ffd9a8',1,17)}
     buzz(10);return;
   }
   // flip
   G.stats.flips++;
-  if(s.bot>=ZLO&&s.bot<=ZHI){comboUp();pop('Perfect flip',p.x,p.y-22,'#f2b705',.9,19);SFX.perfect()}
+  if(s.bot>=ZLO&&s.bot<=ZHI){sparks(p.x,p.y,9);comboUp();pop('Perfect flip',p.x,p.y-22,'#f2b705',.9,19);SFX.perfect()}
   else if(s.bot>ZHI+4){pop('Charred!',p.x,p.y-22,'#ff8a6a',.9,18);SFX.flip()}
   else{SFX.flip()}
   s.flip=.3;s.swap=false;buzz(6);
@@ -345,6 +368,7 @@ function serve(bi,lane){
   var x=L.lanes[lane],y=L.cY-120,base=3+(w.drink?2:0);
   if(!miss.length){
     comboUp();var m=mult(),bonus=c.T.tip+(c.p>.55?1:0)+(b.snag.q>=.95?1:0)+(own('sign')?1:0),tip=bonus*m;
+    if(b.snag.batch)tip+=2;
     if(G.sh.water&&w.drink==='water')tip+=4;
     if(G.fever>0){tip+=3;sparks(x,y,12,'#ffcb3d')}
     else if(++G.chain===3){
@@ -353,7 +377,7 @@ function serve(bi,lane){
       [392,494,587,784].forEach(function(n,i){tone(n,.24,'triangle',.1,null,i*.08)});
     }
     earn(base,x,y,false);pop('+$'+(base+tip),x,y,'#3ee07d',1.3,28);
-    var lines=[];if(b.snag.q>=.95)lines.push('Perfect snag');if(c.p>.55)lines.push('Fast');if(m>1)lines.push('×'+m+' tip');
+    var lines=[];if(b.snag.batch)lines.push('Double lift +');else if(b.snag.q>=.95)lines.push('Perfect snag');if(c.p>.55)lines.push('Fast');if(m>1)lines.push('×'+m+' tip');
     if(lines.length)pop(lines.join(' · '),x,y+26,'#fff',1.3,14);
     G.cash+=tip;leave(c,true);SFX.coin();buzz(15);
   }else{
@@ -386,17 +410,26 @@ cv.addEventListener('pointerdown',function(e){
   e.preventDefault();initAudio();
   if(!G||G.over||paused)return;
   if(ptr.down)return;
-  var p=vpos(e);ptr.down=true;ptr.done=false;ptr.id=e.pointerId;ptr.x=ptr.sx=p.x;ptr.y=ptr.sy=p.y;ptr.path=0;ptr.stirred=false;ptr.h=hit(p.x,p.y);
+  var p=vpos(e);ptr.down=true;ptr.stroke=null;ptr.done=false;ptr.id=e.pointerId;ptr.x=ptr.sx=p.x;ptr.y=ptr.sy=p.y;ptr.path=0;ptr.stirred=false;ptr.h=hit(p.x,p.y);
   try{cv.setPointerCapture(e.pointerId)}catch(x){}
   var h=ptr.h;if(!h)return;
   // act immediately on press for snappy feel, except things that can be dragged or swiped
   if(h.k==='bread'||h.k==='onion'){if(h.k==='bread'&&G.breads[h.i])G.sel=h.i;return}
+  if(h.k==='snag'){
+    ptr.perfectLifts=0;ptr.stroke=grillAction(G.snags[h.i]);
+    ptr.seen=new Set([h.i]);
+  }
   ptr.done=true;act(h);
 });
 cv.addEventListener('pointermove',function(e){
   if(!ptr.down||e.pointerId!==ptr.id||!G)return;
   var p=vpos(e),dx=p.x-ptr.x,dy=p.y-ptr.y;ptr.path+=Math.hypot(dx,dy);ptr.x=p.x;ptr.y=p.y;
   var h=ptr.h;if(!h)return;
+  if(ptr.stroke){
+    const steps=Math.ceil(Math.hypot(dx,dy)/16);
+    for(let i=1;i<=steps;i++)sweep(p.x-dx*(1-i/steps),p.y-dy*(1-i/steps));
+    return;
+  }
   if(h.k==='bread'&&G.breads[h.i]&&!G.drag&&Math.hypot(p.x-ptr.sx,p.y-ptr.sy)>12){G.drag={i:h.i}}
   if(h.k==='onion'&&ptr.path>36&&!ptr.stirred&&G.onion&&!G.onion.burnt){ptr.stirred=true;stir()}
 });
@@ -471,7 +504,7 @@ function update(dt){
   var cooking=0;
   for(i=0;i<nSlots();i++){var s=G.snags[i];if(!s)continue;var p=L.slots[i];cooking++;s.plop=Math.max(0,s.plop-dt);s.shimmer+=dt;
     if(s.flip>0){s.flip-=dt;if(s.flip<.15&&!s.swap){s.swap=true;var t=s.bot;s.bot=s.top;s.top=t}if(s.flip<0)s.flip=0}
-    else{s.bot+=11*dt;s.top+=.3*dt}
+    else{s.bot+=(i%2?13:16)*dt;s.top+=.3*dt}
     if(!s.burnt){
       if(s.bot>=ZLO&&s.top<50&&s.cue!==1){s.cue=1;SFX.ding()}
       if(s.bot>=50&&s.top>=50&&s.cue!==2){s.cue=2;tone(1200,.06,'sine',.05);tone(1600,.08,'sine',.05,null,.06)}
@@ -637,7 +670,7 @@ function drawPlate(){
   // slots
   for(i=0;i<8;i++){var s=L.slots[i];var avail=!G||i<nSlots();
     if(!avail){ctx.fillStyle='rgba(0,0,0,.25)';rr(s.x-62,s.y-22,124,44,10);ctx.fill();txt('\u{1F512} Upgrade',s.x,s.y,13,'rgba(255,255,255,.35)',FS,'center',600);continue}
-    if(!G||!G.snags[i]){ctx.strokeStyle='rgba(255,255,255,.08)';ctx.setLineDash([6,6]);rr(s.x-56,s.y-15,112,30,15);ctx.stroke();ctx.setLineDash([])}}
+    if(!G||!G.snags[i]){ctx.strokeStyle='rgba(255,255,255,.08)';ctx.setLineDash([6,6]);rr(s.x-56,s.y-15,112,30,15);ctx.stroke();ctx.setLineDash([]);if(G)txt(i%2?'+ STEADY':'+ HOT',s.x,s.y,14,i%2?'#fff5db':'#ffbf83',FD,'center',700)}}
 }
 function snagShape(len,r){ctx.beginPath();ctx.moveTo(-len/2+r,-r);ctx.lineTo(len/2-r,-r);ctx.arc(len/2-r,0,r,-Math.PI/2,Math.PI/2);ctx.lineTo(-len/2+r,r);ctx.arc(-len/2+r,0,r,Math.PI/2,Math.PI*1.5);ctx.closePath()}
 function drawSnag(x,y,top,bot,opts){
@@ -665,15 +698,22 @@ function drawSnags(){
     var glow=ready?'rgba(60,230,120,'+(.6+.4*pulse)+')':hot?'rgba(255,50,30,'+(.6+.4*pulse)+')':flipCue?'rgba(255,200,40,'+(.5+.5*pulse)+')':null;
     ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(p.x,p.y+12,48,6,0,0,7);ctx.fill();
     if(!rendered)drawSnag(p.x,p.y-4+lift,s.top,s.bot,{sy:Math.max(.08,sy),burnt:s.burnt,glow:glow,plop:s.plop});
+    if(glow&&!s.flip){
+      ctx.strokeStyle=glow;ctx.lineWidth=2.5;rr(p.x-55,p.y-20,110,33,16);ctx.stroke()
+    }
     // heat bar for underside
     var bw=96,bx=p.x-bw/2,by=p.y+16;
     ctx.fillStyle='rgba(0,0,0,.55)';rr(bx-2,by-2,bw+4,9,4);ctx.fill();
     ctx.fillStyle='#ffd141';ctx.fillRect(bx+bw*ZLO/100,by,bw*(ZHI-ZLO)/100,5);
     var fv=clamp(s.bot/100,0,1);ctx.fillStyle=s.burnt?'#555':s.bot>ZHI+2?'#ff4a2a':s.bot>=ZLO?'#ffd23a':'#ff9a7a';rr(bx,by,Math.max(4,bw*fv),5,2.5);ctx.fill();
     ctx.fillStyle='#fff';ctx.fillRect(bx+bw*ZLO/100-1,by-2,2,9);ctx.fillRect(bx+bw*ZHI/100-1,by-2,2,9);
+    if(!s.burnt){
+      const marker=bx+bw*fv;
+      ctx.fillStyle='#fff';ctx.fillRect(marker-1.5,by-3,3,11);
+    }
     if(!s.flip&&(ready||flipCue||s.burnt)){
       ctx.fillStyle='#172c35';rr(p.x-23,p.y-13,46,18,6);ctx.fill();
-      txt(s.burnt?'BIN':ready?'LIFT':'FLIP',p.x,p.y-4,14,s.burnt?'#ffa495':ready?'#71ffae':'#ffdb41',FD)
+      txt(s.burnt?'BIN':ready?'LIFT':hot?'NOW!':'FLIP',p.x,p.y-4,14,s.burnt?'#ffa495':ready?'#71ffae':'#ffdb41',FD)
     }
     // badges
     if(ready){badge(p.x+52,p.y-20,'#2fb36b','✓',pulse)}
@@ -817,10 +857,11 @@ function hintFor(){
     if(want)return {t:'Tap the customer to serve',x:want.x,y:L.cY-150};}}
   for(i=0;i<nSlots();i++){s=G.snags[i];if(!s)continue;any=true;var p=L.slots[i];
     if(s.burnt)return {t:'Tap the burnt snag to clear it',x:p.x,y:p.y-18};
-    if(!s.burnt&&s.bot>=50&&s.top>=50)return {t:'Green = cooked. Tap it into bread',x:p.x,y:p.y-18};
-    if(!s.burnt&&s.bot>=ZLO&&s.top<50)return {t:'In the gold band: tap to flip!',x:p.x,y:p.y-18};}
-  if(any)return {t:'Watch the bar fill to the gold band…'};
-  return {t:'Tap the tray to put a snag on',x:L.tray.x+L.tray.w/2,y:L.tray.y+4};
+    if(s.flip>0)continue;
+    if(!s.burnt&&s.bot>=50&&s.top>=50)return {t:'Tap LIFT in the gold band for a perfect snag',x:p.x,y:p.y-18};
+    if(!s.burnt&&s.bot>=ZLO&&s.top<50)return {t:'Gold! Tap or swipe across the snags to flip',x:p.x,y:p.y-18};}
+  if(any)return {t:'Swipe to flip when the bars reach gold'};
+  return {t:'Tap HOT or STEADY, or swipe to load a row',x:L.slots[0].x,y:L.slots[0].y-18};
 }
 function drawFx(){
   for(var i=0;i<fx.length;i++){var f=fx[i],a=clamp(f.life/f.max,0,1);
@@ -958,7 +999,7 @@ function dailyResults(sh,c){
 }
 function how(){
   show('<div class="card"><h2>How to play</h2><ul>'+
-    '<li><b>Tap the tray</b> to drop a snag on the hotplate.</li>'+
+    '<li>Tap an empty spot or swipe to load a row. <b>Hot</b> cooks faster. <b>Steady</b> gives you more time.</li><li>Swipe across FLIP or LIFT labels to turn or plate several snags together. Lift two perfect snags in one swipe and serve the second correctly for a $2 bonus.</li>'+
     '<li>The bar under each snag shows the <b>underside</b>. Tap to <b>flip</b> when it reaches the <b>gold band</b> (perfect flips build your streak).</li>'+
     '<li>When a snag glows <b>green</b>, tap it into a slice of bread.</li>'+
     '<li>The <b>selected bread</b> has a gold outline. Sauce, onions and drinks go on it.</li>'+
@@ -977,13 +1018,13 @@ function roster(){
 }
 function brief(sh){
   var t=sh.target,h='<div class="sign"><h1 style="font-size:40px;line-height:38px">'+sh.time+' · '+sh.name+'</h1></div><div class="card"><p><b>'+sh.brief+'</b></p>'+
-    (sh.how.length?'<ul>'+sh.how.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul>':'')+
+    (sh.n===1?'<p><b>Swipe across empty spots to load.</b> Left cooks faster. Swipe across FLIP labels to turn a batch.</p>':'')+(sh.how.length?'<ul>'+sh.how.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul>':'')+
     (sh.endless?'':'<p style="margin:10px 0 0" class="muted">★ $'+t+' · ★★ $'+Math.round(t*1.3)+' · ★★★ $'+Math.round(t*1.6)+' · '+sh.dur+' seconds</p>')+'</div>'+
     '<button class="btn" id="b-go">Fire up the barbie</button><button class="btn ghost" id="b-back">Back</button>';
   show(h);bind('b-go',function(){start(sh)});bind('b-back',sh.endless?title:roster);
 }
 function start(sh){if(grill===undefined){try{grill=makeGrill(THREE)}catch(e){console.warn(e);grill=null}}initAudio();newGame(sh);hide();last=performance.now();SFX.place()}
-function pauseGame(){if(!G||G.over)return;paused=true;G.drag=null;
+function pauseGame(){if(!G||G.over)return;paused=true;ptr.down=false;ptr.stroke=null;G.drag=null;
   show('<div class="sign"><h1>Smoko</h1></div><button class="btn" id="b-res">Back to the barbie</button><button class="btn ghost" id="b-restart">Restart shift</button><button class="btn red" id="b-quit">Quit to menu</button>');
   bind('b-res',resume);bind('b-restart',function(){start(G.sh)});bind('b-quit',title)}
 function resume(){paused=false;hide();last=performance.now()}
