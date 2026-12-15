@@ -100,7 +100,7 @@ a.small{color:#cfe9d9;font-size:13px}
 <canvas id="c" aria-label="Sausage sizzle stand"></canvas>
 <div id="tip" role="status" aria-live="polite"></div>
 <div id="ov"><div class="panel" id="panel"></div></div>
-<script>
+<script src="three.min.js"></script><script src="grill.js"></script><script>
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -225,7 +225,7 @@ function resize(){
 addEventListener('resize',resize);resize();
 
 /* ============ game state ============ */
-var G=null,paused=false,fx=[],pops=[],shake=0;
+const stall=new Image();stall.src="stall.png";let grill,rendered=false;var G=null,paused=false,fx=[],pops=[],shake=0;
 function nSlots(){return own('plate')?8:6}
 function nBreads(){return own('board')?3:2}
 function newGame(sh){
@@ -622,10 +622,10 @@ function drawCounter(){
 }
 function drawPlate(){
   var P=L.plate;
-  ctx.fillStyle='#1a1c1e';rr(P.x-4,P.y-4,P.w+8,P.h+8,12);ctx.fill();
+  rendered=G&&grill&&grill(ctx,G,L);if(!rendered){ctx.fillStyle='#1a1c1e';rr(P.x-4,P.y-4,P.w+8,P.h+8,12);ctx.fill();
   var g=ctx.createLinearGradient(0,P.y,0,P.y+P.h);g.addColorStop(0,'#4a4f55');g.addColorStop(1,'#2c3034');ctx.fillStyle=g;rr(P.x,P.y,P.w,P.h,9);ctx.fill();
   ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=2;for(var i=0;i<14;i++){ctx.beginPath();ctx.moveTo(P.x+8,P.y+12+i*16);ctx.lineTo(P.x+272,P.y+12+i*16);ctx.stroke()}
-  // onion zone
+  } // onion zone
   if(G&&G.sh.onion){ctx.fillStyle='rgba(0,0,0,.18)';rr(L.onion.x,L.onion.y,L.onion.w,L.onion.h,10);ctx.fill()}
   // slots
   for(i=0;i<8;i++){var s=L.slots[i];var avail=!G||i<nSlots();
@@ -657,7 +657,7 @@ function drawSnags(){
     var pulse=.5+.5*Math.sin(G.el*12);
     var glow=ready?'rgba(60,230,120,'+(.6+.4*pulse)+')':hot?'rgba(255,50,30,'+(.6+.4*pulse)+')':flipCue?'rgba(255,200,40,'+(.5+.5*pulse)+')':null;
     ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(p.x,p.y+12,48,6,0,0,7);ctx.fill();
-    drawSnag(p.x,p.y-4+lift,s.top,s.bot,{sy:Math.max(.08,sy),burnt:s.burnt,glow:glow,plop:s.plop});
+    if(!rendered)drawSnag(p.x,p.y-4+lift,s.top,s.bot,{sy:Math.max(.08,sy),burnt:s.burnt,glow:glow,plop:s.plop});
     // heat bar for underside
     var bw=96,bx=p.x-bw/2,by=p.y+16;
     ctx.fillStyle='rgba(0,0,0,.55)';rr(bx-2,by-2,bw+4,9,4);ctx.fill();
@@ -865,7 +865,7 @@ function draw(){
   ctx.setTransform(DPR*S,0,0,DPR*S,DPR*(OX+sx*S),DPR*sy*S);
   if(G&&OX/S>265)drawWings();
   ctx.save();ctx.beginPath();ctx.rect(OX>1?0:-200,0,OX>1?VW:800,VH);ctx.clip();
-  drawBackground();
+  if(stall.naturalWidth)ctx.drawImage(stall,0,52,400,L.cY-52);else drawBackground();
   if(G){for(var i=0;i<3;i++)if(G.cust[i])drawCustomer(G.cust[i])}
   drawCounter();drawPlate();
   if(G){drawSnags();drawOnion()}else drawDemo();
@@ -904,7 +904,7 @@ function title(){
   show(`<div class="front">
     <div class="strip"><span>★ ${starsEarned()} / 15</span> PERTH · SHIFT 0${next.n}</div>
 <h1>Sausage<br>Sizzle Hero</h1>
-<img src="hero.png" alt="Masked barbecue hero serving a sausage in a bun with onions and tomato sauce">
+<img src="hero.png" alt="Masked barbecue hero holding tongs beside a Bunnings marquee and serving a sausage in a bun with onions and tomato sauce">
 <div class="strip"><span>${next.name}</span>Goal $${next.target}</div>
 </div>
 <button class="btn" id="quick">Start shift →</button>
@@ -975,7 +975,7 @@ function brief(sh){
     '<button class="btn" id="b-go">Fire up the barbie</button><button class="btn ghost" id="b-back">Back</button>';
   show(h);bind('b-go',function(){start(sh)});bind('b-back',sh.endless?title:roster);
 }
-function start(sh){initAudio();newGame(sh);hide();last=performance.now();SFX.place()}
+function start(sh){if(grill===undefined){try{grill=makeGrill(THREE)}catch(e){console.warn(e);grill=null}}initAudio();newGame(sh);hide();last=performance.now();SFX.place()}
 function pauseGame(){if(!G||G.over)return;paused=true;G.drag=null;
   show('<div class="sign"><h1>Smoko</h1></div><button class="btn" id="b-res">Back to the barbie</button><button class="btn ghost" id="b-restart">Restart shift</button><button class="btn red" id="b-quit">Quit to menu</button>');
   bind('b-res',resume);bind('b-restart',function(){start(G.sh)});bind('b-quit',title)}
