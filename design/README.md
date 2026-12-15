@@ -1,0 +1,1 @@
+﻿16 Dec 2026 — Mobile design comparison. Original hero.png generated with OpenAI ImageGen for this project. Edge 390x844 frames reviewed, sample state transitions tested in Node. No production changes.
