@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#005047">
-<title>Sausage Sizzle Hero</title>
+<link rel="icon" href="emblem.svg"><title>Sausage Sizzle Hero</title>
 <meta name="description" content="Run the Saturday sausage sizzle. Flip snags, nail the orders, fend off seagulls and raise money for the club. A free mobile browser game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;500;600;700&display=swap">
 <style>
@@ -84,7 +84,7 @@ a.small{color:#cfe9d9;font-size:13px}
 #ov:has(.front){background:#005047;padding:0 0 24px}
 .front{width:100%;transform:none;text-shadow:none;text-align:left;color:white}
 .front h1{font:800 clamp(35px,11vw,48px)/.93 var(--font-display);padding:4% 6%;border-top:5px solid var(--accent)}
-.front img{display:block;width:100%;height:min(67vw,34svh,280px);object-fit:cover;border-bottom:5px solid white}
+.front>img{display:block;width:100%;height:min(67vw,34svh,280px);object-fit:cover;border-bottom:5px solid white}
 .strip{display:flex;justify-content:space-between;padding:12px 6%;font:bold 14px monospace;text-transform:uppercase}
 .panel:has(.front){gap:9px}
 .panel:has(.front)>:is(.row,.btn,small){width:90%}
@@ -94,6 +94,13 @@ a.small{color:#cfe9d9;font-size:13px}
 .btn.ghost,#daily{background:white;color:#005047;border:0}
 .btn:active{filter:brightness(.85)}
 .launch{display:inline-flex;align-items:center;gap:10px;padding:6px 20px 6px 8px;background:#16234f;color:#f2f5fa;border:3px solid currentColor;border-radius:999px;box-shadow:4px 4px #050a1f;font:700 15px Arial;text-decoration:none}
+.front h1{display:flex;align-items:center;gap:5%;letter-spacing:.005em;line-height:.99}
+.front h1 img{width:23%;height:auto}
+.front h1 strong{display:inline-block;background:var(--accent);font:inherit;padding:0 .12em .06em}
+.sign{display:flex;flex-direction:column;align-items:center;gap:4px}
+.sign:before{content:"";width:44px;height:46px;background:url(emblem.svg) center/contain no-repeat}
+.sign span{border-radius:0}
+.btn,.card h2,.sign h1{font-family:var(--font-display);font-weight:800;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -225,7 +232,7 @@ function resize(){
 addEventListener('resize',resize);resize();
 
 /* ============ game state ============ */
-const stall=new Image();stall.src="stall.png?v=2";let grill,rendered=false;var G=null,paused=false,fx=[],pops=[],shake=0;
+const emblem=new Image();emblem.src="emblem.svg";const stall=new Image();stall.src="stall.png?v=2";let grill,rendered=false;var G=null,paused=false,fx=[],pops=[],shake=0;
 function nSlots(){return own('plate')?8:6}
 function nBreads(){return own('board')?3:2}
 function newGame(sh){
@@ -618,7 +625,7 @@ function drawCounter(){
   ctx.fillStyle='#005047';ctx.fillRect(-200,y,800,40);ctx.fillStyle='#d71920';ctx.fillRect(-200,y+32,800,8);
   ctx.fillStyle='#fff';for(var i=-200;i<600;i+=24){ctx.fillStyle=(i/24)%2?'#fff':'#f2b705';ctx.fillRect(i,y,12,4)}
   if(G&&G.hints)return;
-  txt('SAUSAGE SIZZLE',150,y+19,25,'#fff');txt('ALL PROCEEDS TO CHARITY',310,y+19,13,'#f2b705',FD,'center',700);
+  if(emblem.naturalWidth)ctx.drawImage(emblem,12,y+4,27,28);txt('SAUSAGE SIZZLE HERO',46,y+18,21,'#fff',FD,'left',800);txt('COMMUNITY SHIFT',323,y+18,15,'#fff',FD,'center',700);
 }
 function drawPlate(){
   var P=L.plate;
@@ -903,7 +910,7 @@ function title(){
   var daily=dailyShift();
   show(`<div class="front">
     <div class="strip"><span>★ ${starsEarned()} / 15</span> PERTH · SHIFT 0${next.n}</div>
-<h1>Sausage<br>Sizzle Hero</h1>
+<h1><img src="emblem.svg" alt=""><span>Sausage<br>Sizzle <strong>Hero</strong></span></h1>
 <img src="hero.png?v=2" alt="Masked barbecue hero holding tongs beside a green marquee and serving a sausage in a bun with onions and tomato sauce">
 <div class="strip"><span>${next.name}</span>Goal $${next.target}</div>
 </div>
