@@ -19,3 +19,4 @@ Easy to learn, hard to master. Perfect cooking/flips, customer patience, combos,
 
 ## Delivery
 Audit branch and existing game first; establish technical direction; implement high-quality assets and gameplay; run local preview; repeatedly playtest with browser automation, inspect screenshots, fix issues, test mobile/desktop, performance, accessibility and audio; configure and verify isolated Cloudflare preview. Do not stop at a basic prototype. Prioritise quality and replayability. Report actual tests, unresolved defects, deployment status and decisions honestly. Do not claim tests or deployment that did not occur.
+Keep the retailer implied only. Use generic green marquees, red trim and Australian car park details. No retailer names, logos or hammer marks in game art, copy or accessibility text.

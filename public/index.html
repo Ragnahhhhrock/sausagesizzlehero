@@ -225,7 +225,7 @@ function resize(){
 addEventListener('resize',resize);resize();
 
 /* ============ game state ============ */
-const stall=new Image();stall.src="stall.png";let grill,rendered=false;var G=null,paused=false,fx=[],pops=[],shake=0;
+const stall=new Image();stall.src="stall.png?v=2";let grill,rendered=false;var G=null,paused=false,fx=[],pops=[],shake=0;
 function nSlots(){return own('plate')?8:6}
 function nBreads(){return own('board')?3:2}
 function newGame(sh){
@@ -904,7 +904,7 @@ function title(){
   show(`<div class="front">
     <div class="strip"><span>★ ${starsEarned()} / 15</span> PERTH · SHIFT 0${next.n}</div>
 <h1>Sausage<br>Sizzle Hero</h1>
-<img src="hero.png" alt="Masked barbecue hero holding tongs beside a Bunnings marquee and serving a sausage in a bun with onions and tomato sauce">
+<img src="hero.png?v=2" alt="Masked barbecue hero holding tongs beside a green marquee and serving a sausage in a bun with onions and tomato sauce">
 <div class="strip"><span>${next.name}</span>Goal $${next.target}</div>
 </div>
 <button class="btn" id="quick">Start shift →</button>
