@@ -103,16 +103,16 @@ var SHIFTS=[
  {n:1,time:'8:00',name:'Opening up',dur:75,target:26,spawn:[7,9.5],sauces:['tomato'],onion:false,drinks:false,gulls:false,rush:[],
   brief:'The car park is quiet. Get the hang of it.',
   how:['Tap the <b>tray</b> to put a snag on the hotplate.','Watch the bar under it. <b>Flip</b> (tap) when it hits the gold band.','When it glows <b>green</b>, tap it into a slice of bread.','Squirt the <b>sauce</b> they asked for, then tap the <b>customer</b>.']},
- {n:2,time:'9:00',name:'Onions on',dur:80,target:28,spawn:[6.5,8.5],sauces:['tomato','bbq'],onion:true,drinks:false,gulls:false,rush:[],
+ {n:2,time:'9:00',name:'Onions on',dur:80,target:38,spawn:[6.5,8.5],sauces:['tomato','bbq'],onion:true,drinks:false,gulls:false,rush:[],
   brief:'Half of Perth wants onions.',
   how:['Tap the <b>onion corner</b> of the hotplate to tip some on.','<b>Swipe</b> across them to stir when they glow amber.','When golden, tap them to <b>scoop</b> onto the selected bread.','Some people want <b>no sauce</b>. Read the bubbles.']},
- {n:3,time:'10:00',name:'Cold drinks',dur:85,target:38,spawn:[6,8],sauces:ALLS,onion:true,drinks:true,gulls:false,rush:[],
+ {n:3,time:'10:00',name:'Cold drinks',dur:85,target:52,spawn:[6,8],sauces:ALLS,onion:true,drinks:true,gulls:false,rush:[],
   brief:'The sun is up. The esky is open.',
   how:['Some orders come with a <b>can</b> or a <b>water</b>.','Tap the drink in the esky to add it to the selected order.','Mustard is now on the menu.']},
- {n:4,time:'11:00',name:'Tradie rush',dur:90,target:55,spawn:[5.5,7.5],sauces:ALLS,onion:true,drinks:true,gulls:false,rush:[14,52],
+ {n:4,time:'11:00',name:'Tradie rush',dur:90,target:76,spawn:[5.5,7.5],sauces:ALLS,onion:true,drinks:true,gulls:false,rush:[14,52],
   brief:'Utes are pulling into the car park.',
   how:['<b>Tradies</b> are impatient but tip big.','They arrive in waves. Get snags on early.','Keep your combo going for bigger tips.']},
- {n:5,time:'12:00',name:'Lunch rush',dur:95,target:60,spawn:[4.6,6.4],sauces:ALLS,onion:true,drinks:true,gulls:true,rush:[40],
+ {n:5,time:'12:00',name:'Lunch rush',dur:95,target:96,spawn:[4.6,6.4],sauces:ALLS,onion:true,drinks:true,gulls:true,rush:[40],
   brief:'Peak hour. And the seagulls have noticed.',
   how:['<b>Seagulls</b> swoop on cooking snags.','Tap a gull before it lands and pinches one.','Three customers walking off ends the shift.']}
 ];
@@ -403,7 +403,17 @@ function act(h){
     case 'bin':binSel();break;
   }
 }
-addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='p'){if(G&&!G.over){if(paused)resume();else pauseGame()}}});
+addEventListener('keydown',function(e){
+  if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(G&&!G.over&&!paused){
+    var key=e.key.toLowerCase(),lane='qwe'.indexOf(key);
+    if(key===' '){e.preventDefault();addSnag()}
+    else if(/^[1-8]$/.test(key)&&Number(key)<=nSlots())tapSnag(Number(key)-1);
+    else if(lane>=0)serve(G.sel,lane);
+    else if('tbm'.includes(key))doSauce(({t:'tomato',b:'bbq',m:'mustard'})[key]);
+    else if(G.sh.drinks&&(key==='c'||key==='v'))doDrink(key==='c'?'can':'water')
+  }
+  if(e.key==='Escape'||e.key==='p'){if(G&&!G.over){if(paused)resume();else pauseGame()}}});
 document.addEventListener('visibilitychange',function(){if(document.hidden&&G&&!G.over&&!paused)pauseGame()});
 
 /* ============ update ============ */
@@ -463,8 +473,8 @@ function update(dt){
   // gull
   if(sh.gulls){
     if(!G.gull&&G.el>=G.nextGull){var cand=[];for(i=0;i<nSlots();i++)if(G.snags[i]&&!G.snags[i].burnt)cand.push(i);
-      if(cand.length){var sl=pick(cand);G.gull={state:'in',t:0,slot:sl,x0:Math.random()<.5?-40:440,y0:L.cY-150,x:0,y:0,carry:false};SFX.gull();toast('Seagull! Tap it!')}
-      G.nextGull=G.el+rnd(sh.endless?12:13,sh.endless?18:21)}
+      if(cand.length){var sl=orderPick(cand);G.gull={state:'in',t:0,slot:sl,x0:orderRandom()<.5?-40:440,y0:L.cY-150,x:0,y:0,carry:false};SFX.gull();toast('Seagull! Tap it!')}
+      G.nextGull=G.el+(sh.day?17:rnd(sh.endless?12:13,sh.endless?18:21))}
     var g=G.gull;
     if(g){g.t+=dt;var sp=L.slots[g.slot];
       if(g.state==='in'){var f=Math.min(1,g.t/1.7),e2=ease(f);g.x=lerp(g.x0,sp.x,e2);g.y=lerp(g.y0,sp.y-16,e2)-Math.sin(f*Math.PI)*70;if(f>=1){g.state='land';g.t=0;SFX.gull()}}
@@ -504,7 +514,7 @@ function drawBackground(){
   // entrance doors
   ctx.fillStyle='#38505f';rr(150,Math.max(wy+30,cY-160),100,cY-Math.max(wy+30,cY-160)+10,4);ctx.fill();ctx.fillStyle='#5c7a8c';var dy=Math.max(wy+34,cY-156);ctx.fillRect(154,dy,44,cY-dy);ctx.fillRect(202,dy,44,cY-dy);
   if(cY-196-wy>58){ctx.fillStyle='#0a5a31';rr(80,wy+12,240,38,8);ctx.fill();txt('SATURDAY SIZZLE \u00B7 8AM\u20132PM',200,wy+32,22,'#fff');}
-  ctx.font='800 20px '+FD;ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText('HARDWARE • GARDEN • TIMBER',200,wy-19);
+  ctx.font='800 20px '+FD;ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='alphabetic';if(!G||!G.cust.some(function(c){return c&&c.state==='wait'})||L.cY-196>wy)ctx.fillText('HARDWARE • GARDEN • TIMBER',200,wy-19);
   for(var k=0;k<16;k++){
     ctx.fillStyle=k%2?'#ffedc9':'#e44435';
     rr(k*25,wy,25,15,6);ctx.fill();
@@ -591,6 +601,7 @@ function drawCounter(){
   var y=L.cY;
   ctx.fillStyle='#0a5a31';ctx.fillRect(-200,y,800,40);ctx.fillStyle='#c8102e';ctx.fillRect(-200,y+32,800,8);
   ctx.fillStyle='#fff';for(var i=-200;i<600;i+=24){ctx.fillStyle=(i/24)%2?'#fff':'#f2b705';ctx.fillRect(i,y,12,4)}
+  if(G&&G.hints)return;
   txt('SAUSAGE SIZZLE',150,y+19,25,'#fff');txt('ALL PROCEEDS TO CHARITY',310,y+19,13,'#f2b705',FD,'center',700);
 }
 function drawPlate(){
@@ -772,16 +783,17 @@ function drawHUD(){
 }
 function drawHint(){
   if(!G.hints)return;var h=hintFor();if(!h)return;
-  var y=L.plate.y-14;ctx.font='700 14px '+FS;var w=ctx.measureText(h.t).width+28;
+  var y=L.plate.y-21;ctx.font='700 14px '+FS;var w=ctx.measureText(h.t).width+28;
   ctx.fillStyle='rgba(31,27,22,.9)';rr(200-w/2,y-14,w,28,14);ctx.fill();txt(h.t,200,y+1,14,'#fff8ec',FS,'center',700);
   if(h.x!=null){var b=Math.sin(G.el*7)*6;ctx.fillStyle='#f2b705';ctx.strokeStyle='#1f1b16';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(h.x,h.y-8+b);ctx.lineTo(h.x-12,h.y-26+b);ctx.lineTo(h.x-5,h.y-26+b);ctx.lineTo(h.x-5,h.y-42+b);ctx.lineTo(h.x+5,h.y-42+b);ctx.lineTo(h.x+5,h.y-26+b);ctx.lineTo(h.x+12,h.y-26+b);ctx.closePath();ctx.fill();ctx.stroke()}
 }
 function hintFor(){
   var i,any=false,s;
-  for(i=0;i<nBreads();i++){var b=G.breads[i];if(b&&b.snag){var want=null;for(var l=0;l<3;l++)if(G.cust[l]&&G.cust[l].state==='wait'){want=G.cust[l];break}
+  {var b=selBread();if(b&&b.snag){var want=null;for(var l=0;l<3;l++)if(G.cust[l]&&G.cust[l].state==='wait'){want=G.cust[l];break}
     if(!b.sauce&&want&&want.want.sauce!=='none'){var sp=L.sauces[ALLS.indexOf(want.want.sauce)];return {t:'Squirt '+SAUCE[want.want.sauce].name+' on the bread',x:sp.x,y:sp.y-60}}
     if(want)return {t:'Tap the customer to serve',x:want.x,y:L.cY-150};}}
   for(i=0;i<nSlots();i++){s=G.snags[i];if(!s)continue;any=true;var p=L.slots[i];
+    if(s.burnt)return {t:'Tap the burnt snag to clear it',x:p.x,y:p.y-18};
     if(!s.burnt&&s.bot>=50&&s.top>=50)return {t:'Green = cooked. Tap it into bread',x:p.x,y:p.y-18};
     if(!s.burnt&&s.bot>=ZLO&&s.top<50)return {t:'In the gold band: tap to flip!',x:p.x,y:p.y-18};}
   if(any)return {t:'Watch the bar fill to the gold band…'};
@@ -799,6 +811,32 @@ function drawFx(){
 function drawBanner(){var b=G.banner;if(!b)return;var a=clamp(b.t*2,0,1),sl=clamp((2.6-b.t)*5,0,1);
   ctx.globalAlpha=a;var y=L.cY+20;ctx.fillStyle='#c8102e';ctx.fillRect(-200,y-34,800,68);ctx.fillStyle='#f2b705';ctx.fillRect(-200,y-34,800,5);ctx.fillRect(-200,y+29,800,5);
   otxt(b.text,lerp(-200,200,ease(sl)),y-6,30,'#fff');txt(b.sub,lerp(600,200,ease(sl)),y+18,14,'#fff3dc',FS,'center',700);ctx.globalAlpha=1}
+function drawWings(){
+  var sh=G.sh,mid=VH/2,x=-OX/S/2;
+  ctx.save();
+  function board(x,title,items){
+    ctx.fillStyle='#052d32';rr(x-115,mid-133,230,278,18);ctx.fill();
+    ctx.fillStyle='#fff3d6';rr(x-115,mid-140,230,278,18);ctx.fill();
+    txt(title,x,mid-102,26,'#0a5842');
+    items.forEach(function(pair,i){
+      var y=mid-60+i*34;
+      ctx.fillStyle='#e9dcbc';ctx.fillRect(x-94,y-17,188,1);
+      txt(pair[0],x-93,y,16,'#ac3226',FD,'left');
+      txt(pair[1],x+93,y,16,'#153338',FD,'right')
+    })
+  }
+  board(x,sh.name.toUpperCase(),[
+    [sh.endless?'Record':'Target','$'+(sh.endless?SAVE.endless:sh.target)],
+    ['Raised','$'+G.cash],['Correct orders',G.stats.served-G.stats.wrong],
+    ['Perfect snags',G.stats.perfect],['Best streak',G.maxCombo],['Walk-offs',G.strikes+' / 3']]);
+  board(400-x,'GRILL KEYS',[
+    ['Space','Add a snag'],['1 – '+nSlots(),'Flip or lift'],['Q W E','Serve left to right'],
+    ['T B M','Tomato / BBQ / Mustard'],['C V','Can / Water'],['P','Pause']]);
+  txt('Three correct orders in a row',x,mid+172,18,'#ffcf43');
+  txt('earn 12 seconds of bonus tips.',x,mid+196,18,'#fff3d6');
+  txt('Gulls and onions use the mouse',400-x,mid+172,16,'#fff3d6');
+  ctx.restore()
+}
 function draw(){
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#09393c';ctx.fillRect(0,0,cv.width,cv.height);
   if(OX>1){
@@ -809,6 +847,7 @@ function draw(){
   }
   var sx=shake?rnd(-shake,shake):0,sy=shake?rnd(-shake,shake):0;
   ctx.setTransform(DPR*S,0,0,DPR*S,DPR*(OX+sx*S),DPR*sy*S);
+  if(G&&OX/S>265)drawWings();
   ctx.save();ctx.beginPath();ctx.rect(OX>1?0:-200,0,OX>1?VW:800,VH);ctx.clip();
   drawBackground();
   if(G){for(var i=0;i<3;i++)if(G.cust[i])drawCustomer(G.cust[i])}
