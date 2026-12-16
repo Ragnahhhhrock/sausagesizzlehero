@@ -1,0 +1,33 @@
+{
+  "name": "sausage-sizzle-hero",
+  "version": "1.0.0",
+  "description": "A mobile-first arcade game where you run the Saturday sausage sizzle at the hardware store. Flip snags, nail every order, keep the queue happy and raise money for the club.",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test.mjs",
+    "build": "tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler src/game.ts && esbuild src/game.ts --bundle --minify --outfile=public/game.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ragnahhhhrock/sausagesizzlehero.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Ragnahhhhrock/sausagesizzlehero/issues"
+  },
+  "homepage": "https://github.com/Ragnahhhhrock/sausagesizzlehero#readme",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.17.3",
+    "three": "0.160.1"
+  },
+  "devDependencies": {
+    "@types/three": "0.160.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0",
+    "prettier": "3.10.3",
+    "typescript": "7.0.2"
+  }
+}

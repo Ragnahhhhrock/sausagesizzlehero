@@ -1,5 +1,18 @@
 # Sausage Sizzle Hero
 
+The first-person game lives in public/index.html. Start with Free Cook to learn the tongs. Tap empty iron to load, hold and slide to move, flick upward to toss, or sweep from empty metal across FLIP labels. The left side cooks faster. Tap LIFT or drag onto bread. Tap onions, draw sauce from the bottle and tap a customer. Tap a topping again to remove it. All funds are fictional.
+
+Saturday and Community run for three minutes or until three walk-offs. Daily uses a shared Perth-date order sequence. Endless continues until three walk-offs. The browser stores personal bests and campaign progress. Arcade and Classic remain available.
+
+## Development
+
+Run npm ci and npm run build to compile src/game.ts into public/game.js. Use npm test with Edge installed, or set BROWSER to a Playwright Chromium channel. Set GAME_URL to test a deployed build. SHORT=1 skips waiting for the shift to end.
+
+Three.js is MIT licensed. Rapier is Apache 2.0 licensed. See the bundled licence files. Artwork provenance and release notes are in design/README.md.
+
+## Earlier Arcade version
+# Sausage Sizzle Hero
+
 A mobile-first arcade game where you run the Saturday sausage sizzle at the hardware store. Flip snags, nail every order, keep the queue happy and raise money for the club.
 
 Live at **https://sausagesizzlehero.com**
