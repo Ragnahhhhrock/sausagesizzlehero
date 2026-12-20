@@ -1,3 +1,4 @@
+import "./intro";
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 const $ = (id: string) => document.querySelector<HTMLElement>(id)!;
@@ -263,7 +264,6 @@ let mode = "",
   sauce = false;
 let eventAt = 32,
   wind = 0,
-  beat = -1,
   flourish = 0,
   lastTap = -1;
 let clock = 0,
@@ -301,7 +301,8 @@ function audio() {
   filter.frequency.value = 1800;
   gas = ac.createGain();
   gas.gain.value = 0;
-  src.connect(filter).connect(gas).connect(ac.destination);
+  mix();
+  src.connect(filter).connect(gas).connect(buses.effects);
   src.start();
 }
 function note(f = 0, len = 0.1, vol = 0.09, delay = 0) {
@@ -310,7 +311,7 @@ function note(f = 0, len = 0.1, vol = 0.09, delay = 0) {
     t = ac.currentTime + delay;
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  g.connect(ac.destination);
+  g.connect(buses.effects);
   if (f) {
     const o = ac.createOscillator();
     o.frequency.value = f;
@@ -328,7 +329,9 @@ function note(f = 0, len = 0.1, vol = 0.09, delay = 0) {
 function click() {
   clickTime = 0.17;
   note(0, 0.06, 0.4);
-  note(1470);
+  if (ac)
+    for (const f of [1440, 2247, 3458])
+      voice("effects", ac.currentTime, f, 0.17, 0.055, "sine", f * 0.97);
   note(2260, 0.13, 0.045, 0.02);
   navigator.vibrate?.(8);
 }
@@ -448,7 +451,10 @@ function dress(kind: string) {
     );
   }
   note(0, 0.25, 0.35);
-  note(195, 0.14);
+  if (ac && kind === "sauce") {
+    voice("effects", ac.currentTime, 485, 0.18, 0.14, "sine", 123);
+    voice("effects", ac.currentTime + 0.12, 320, 0.12, 0.09, "sine", 92);
+  } else note(195, 0.14);
 }
 const perthDay = () =>
   new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
@@ -817,7 +823,17 @@ $("#power").onclick = () => {
   });
   charge = 0;
   say("Mighty Flip!");
-  note(220, 0.4);
+  if (ac)
+    for (let i = 0; i < 5; i++)
+      voice(
+        "effects",
+        ac.currentTime + i * 0.055,
+        130 * 2 ** (i / 3),
+        0.35,
+        0.08,
+        "triangle",
+        600 + i * 105,
+      );
 };
 const particles: { x: number; y: number; life: number }[] = [];
 function paint(s: Snag, dt: number) {
@@ -901,25 +917,173 @@ function paint(s: Snag, dt: number) {
     }
 }
 
-function rhythm() {
-  const n = Math.floor(elapsed * 4);
-  if (n === beat || mode === "Free") return;
-  beat = n;
-  const root = [110, 82.4, 98, 73.4][Math.floor(n / 16) % 4];
-  if (n % 4 === 0) {
-    note(root, 0.36, 0.067);
-    note(root * 1.5, 0.21, 0.024);
-    note(63, 0.16, 0.1);
+type Channel = "effects" | "music" | "ambience";
+const channels: Channel[] = ["music", "effects", "ambience"];
+let buses: Record<Channel, GainNode>, master: GainNode;
+let nextBeat = 0,
+  barStep = 0;
+const prefs = new Set<Channel>();
+for (const ch of channels) if (read("off-" + ch)) prefs.add(ch);
+muted = !!read("muted");
+function controls() {
+  $("#sound").textContent = muted ? "Unmute" : "Mute all";
+  $("#listen").textContent = !ac || muted ? "♪ Play sound" : "♪ Mute";
+  for (const ch of channels) {
+    const on = !prefs.has(ch);
+    const btn = $('[data-channel="' + ch + '"]');
+    btn.textContent = ch + (on ? " ✓" : " off");
+    btn.setAttribute("aria-pressed", String(on));
+    if (buses)
+      buses[ch].gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.012);
   }
-  if (n % 8 === 4) note(0, 0.13, 0.17);
-  if (guests.length > 1 && n % 2 === 1) note(0, 0.045, 0.08);
-  if (combo >= 2 && n % 2 === 0)
-    note(root * [3, 4, 5, 6, 4, 3, 5, 4][(n / 2) % 8], 0.24, 0.033);
+  if (master)
+    master.gain.setTargetAtTime(
+      muted || document.hidden || (!running && $("main").hidden) ? 0 : 0.8,
+      ac.currentTime,
+      0.012,
+    );
 }
+function mix() {
+  const limiter = ac.createDynamicsCompressor();
+  limiter.threshold.value = -15;
+  limiter.ratio.value = 5;
+  master = ac.createGain();
+  master.connect(limiter).connect(ac.destination);
+  buses = {
+    music: ac.createGain(),
+    effects: ac.createGain(),
+    ambience: ac.createGain(),
+  };
+  for (const ch of channels) buses[ch].connect(master);
+  controls();
+  const hum = ac.createBufferSource();
+  hum.buffer = noise;
+  hum.loop = true;
+  const air = ac.createBiquadFilter();
+  air.type = "lowpass";
+  air.frequency.value = 500;
+  const level = ac.createGain();
+  level.gain.value = 0.16;
+  hum.connect(air).connect(level).connect(buses.ambience);
+  hum.start();
+  window.setInterval(score, 65);
+}
+function voice(
+  ch: Channel,
+  time: number,
+  freq: number,
+  duration: number,
+  volume: number,
+  wave: OscillatorType = "triangle",
+  end = freq,
+) {
+  const osc = ac.createOscillator(),
+    env = ac.createGain();
+  osc.type = wave;
+  osc.frequency.setValueAtTime(freq, time);
+  osc.frequency.exponentialRampToValueAtTime(end, time + duration * 0.8);
+  env.gain.setValueAtTime(0.0001, time);
+  env.gain.linearRampToValueAtTime(
+    volume,
+    time + Math.min(0.025, duration * 0.15),
+  );
+  env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+  osc.connect(env).connect(buses[ch]);
+  osc.start(time);
+  osc.stop(time + duration);
+}
+function burst(ch: Channel, t: number, f: number, len: number, level: number) {
+  const n = ac.createBufferSource(),
+    env = ac.createGain(),
+    filter = ac.createBiquadFilter();
+  n.buffer = noise;
+  filter.type = "bandpass";
+  filter.frequency.value = f;
+  filter.Q.value = 0.8;
+  env.gain.setValueAtTime(level, t);
+  env.gain.exponentialRampToValueAtTime(0.001, t + len);
+  n.connect(filter).connect(env).connect(buses[ch]);
+  n.start(t, Math.random(), len);
+}
+const melody = [
+  0, 4, 7, 12, 11, 7, 4, 2, 0, 4, 9, 12, 14, 12, 9, 7, 5, 9, 12, 17, 16, 12, 9,
+  5, 7, 11, 14, 16, 14, 11, 7, 2,
+];
+function score() {
+  if (
+    muted ||
+    document.hidden ||
+    ac.state !== "running" ||
+    (!running && $("main").hidden)
+  )
+    return;
+  const rush = running && guests.length >= 3;
+  const beat = rush ? 0.222 : 0.27;
+  if (nextBeat < ac.currentTime) nextBeat = ac.currentTime + 0.015;
+  while (nextBeat < ac.currentTime + 0.16) {
+    const t = nextBeat,
+      i = barStep % 32,
+      s = i % 8,
+      root = [0, -3, -7, -5][Math.floor(i / 8)];
+    const hz = (n: number) => 130.813 * 2 ** (n / 12);
+    if (!prefs.has("music")) {
+      if (s % 2 === 0) {
+        voice("music", t, hz(root), 0.42, 0.115);
+        if (s % 4 === 0) voice("music", t, 145, 0.17, 0.14, "sine", 44);
+        else burst("music", t, 1850, 0.18, 0.62);
+      }
+      if (s === 1 || s === 4 || s === 7) {
+        const chord = [root + 12, root + (root === -3 ? 15 : 16), root + 19];
+        chord.forEach((n, j) =>
+          voice("music", t + j * 0.012, hz(n), 0.31, 0.028, "sawtooth"),
+        );
+      }
+      if (s % 2 || rush) burst("music", t, 7600, 0.08, 0.26);
+      if ((!running || mode !== "Free") && (s % 2 === 0 || s === 3 || rush)) {
+        const f = hz(melody[i] + 12);
+        voice("music", t, f, beat * 1.95, 0.068);
+        voice("music", t, f * 1.003, beat * 1.55, 0.018, "sawtooth");
+      }
+    }
+    if (!prefs.has("ambience") && barStep % 64 === 26) {
+      for (let j = 0; j < 2; j++)
+        voice("ambience", t + j * 0.24, 1570, 0.32, 0.014, "triangle", 785);
+    }
+    if (running && gas.gain.value > 0.04)
+      burst("effects", t + Math.random() * 0.09, 3400, 0.046, 0.31);
+    nextBeat += beat;
+    barStep++;
+  }
+}
+function toggle() {
+  const first = !ac;
+  audio();
+  if (!ac) return;
+  muted = first ? false : !muted;
+  if (!muted && prefs.size === 3) {
+    prefs.clear();
+    for (const ch of channels) save("off-" + ch, 0);
+  }
+  save("muted", Number(muted));
+  controls();
+  score();
+}
+$("#listen").onclick = toggle;
+$("#sound").onclick = toggle;
+for (const ch of channels)
+  $('[data-channel="' + ch + '"]').onclick = () => {
+    if (prefs.has(ch)) prefs.delete(ch);
+    else prefs.add(ch);
+    save("off-" + ch, Number(prefs.has(ch)));
+    controls();
+  };
+document.addEventListener("visibilitychange", controls);
+controls();
+
 function tick(dt: number) {
   elapsed += dt;
   clock += dt;
-  rhythm();
+
   if (mode !== "Free" && elapsed >= eventAt) {
     if ((eventAt - 32) % 80 === 0) {
       while (guests.length < 3) guest();
@@ -1051,6 +1215,8 @@ function loop(now: number) {
 }
 function run() {
   running = true;
+  controls();
+  score();
   last = performance.now();
   frameId = requestAnimationFrame(loop);
 }
@@ -1058,6 +1224,7 @@ function pause(done = false) {
   if (!running) return;
   cancel();
   running = false;
+  controls();
   cancelAnimationFrame(frameId);
   ended = done;
   if (gas) {
@@ -1093,14 +1260,11 @@ $("#resume").onclick = () => {
   if (ended) start(mode);
   else run();
 };
-$("#sound").onclick = () => {
-  muted = !muted;
-  $("#sound").textContent = muted ? "Sound off" : "Sound on";
-};
 $("#home").onclick = () => {
   dialog.close();
   stage.hidden = true;
   $("main").hidden = false;
+  controls();
   menu();
 };
 document.onvisibilitychange = () => {
@@ -1188,7 +1352,7 @@ async function start(which: string) {
   club = read("club");
   goal = mode === "Community" ? 40 + Math.min(12, club) * 5 : 60;
   eventAt = 32;
-  lastTap = beat = -1;
+  lastTap = -1;
   wind = flourish = 0;
   trail = [];
   vision = false;
