@@ -1,4 +1,4 @@
-﻿import * as T from "three";
+import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 const $ = (id: string) => document.querySelector<HTMLElement>(id)!;
 const stage = $("#stage"),
@@ -362,8 +362,8 @@ function drop(s: Snag, h: number, v = 0) {
   s.body.setTranslation(pos(s.x, s.y, h), true);
   s.body.setLinvel({ x: 0, y: v, z: 0 }, true);
 }
-function add(x = 85, y = 350) {
-  const s = food.find((f) => !f.live),
+function add(x = 85, y = 350, slot?: Snag) {
+  const s = slot ?? food.find((f) => !f.live),
     p = spot(x, y);
   if (!s || !p) {
     say("Make room on the grill");
@@ -450,7 +450,9 @@ function dress(kind: string) {
   note(0, 0.25, 0.35);
   note(195, 0.14);
 }
-const day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+const perthDay = () =>
+  new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+let day = perthDay();
 function read(k: string) {
   try {
     return Number(localStorage.getItem("bbq:" + k)) || 0;
@@ -483,9 +485,23 @@ type Guest = {
   sauce: boolean;
 };
 let guests: Guest[] = [];
+// Shuffle one balanced four-order deck per round from the Perth date.
+function dailyOrder(id: number) {
+  let state = (seed ^ Math.imul(1 + Math.floor(id / 4), 0x9e3779b9)) >>> 0;
+  const deck = [0, 1, 2, 3];
+  for (let i = 3; i > 0; i--) {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    const j = Math.floor((state / 4294967296) * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck[id % 4];
+}
 function guest() {
   const id = serial++,
-    code = (seed + id * 7 + Math.floor(id / 3)) % 4;
+    code =
+      mode === "Daily"
+        ? dailyOrder(id)
+        : (seed + id * 7 + Math.floor(id / 3)) % 4;
   const onion = !!(code & 2),
     sauce = !!(code & 1),
     max = Math.max(14, 30 - elapsed / 18);
@@ -555,6 +571,18 @@ function plateIt(s: Snag) {
   note(0, 0.14, 0.3);
 }
 function nearest(x: number, y: number) {
+  // The action badge sits below the meat and can overlap the next row's hit area.
+  const badge = food.find(
+    (s) =>
+      s.live &&
+      s !== plate &&
+      !s.turn &&
+      (burnt(s) || cooked(s) || s.heat[s.face] >= 0.55) &&
+      Math.abs(x - s.x) <= 22 &&
+      y >= s.y + 3 &&
+      y <= s.y + 21,
+  );
+  if (badge) return badge;
   return food
     .filter(
       (s) =>
@@ -604,6 +632,8 @@ stage.onpointerdown = (e) => {
   const s = nearest(x, y);
   if (!s) {
     drag = "sweep";
+    prevX = x;
+    prevY = y;
     if (elapsed - lastTap < 0.32) {
       flourish = 0.45;
       note(2350, 0.1, 0.09, 0.09);
@@ -651,8 +681,19 @@ stage.onpointermove = (e) => {
     if (!trail.length || p.distanceTo(trail[trail.length - 1]) > 3)
       trail.push(p);
   }
-  if (drag === "sweep") {
-    const s = nearest(x, y);
+  sweepTo(x, y);
+};
+let prevX = 0,
+  prevY = 0;
+function sweepTo(x: number, y: number) {
+  if (drag !== "sweep") return;
+  // A fast swipe can cross more than one snag between pointer events.
+  const steps = Math.min(80, Math.ceil(Math.hypot(x - prevX, y - prevY) / 12));
+  for (let i = 1; i <= steps; i++) {
+    const s = nearest(
+      prevX + ((x - prevX) * i) / steps,
+      prevY + ((y - prevY) * i) / steps,
+    );
     if (
       s &&
       !swept.has(s) &&
@@ -665,7 +706,9 @@ stage.onpointermove = (e) => {
       swept.add(s);
     }
   }
-};
+  prevX = x;
+  prevY = y;
+}
 function cancel() {
   if (held) {
     held.x = startX;
@@ -676,21 +719,34 @@ function cancel() {
   pointer = -1;
   drag = "";
 }
-stage.onpointercancel = cancel;
+stage.onpointercancel = stage.onlostpointercapture = (e) => {
+  if (e.pointerId === pointer) cancel();
+};
 stage.onpointerup = (e) => {
   if (pointer !== e.pointerId) return;
   const [x, y] = coords(e),
     dist = Math.hypot(x - sx, y - sy);
+  sweepTo(x, y);
   pointer = -1;
   if (held) {
     const s = held;
     held = undefined;
     s.x = startX;
     s.y = startY;
-    if ((dist < 14 || y > 562) && cooked(s) && !plate) plateIt(s);
+    if (dist < 14 && cooked(s)) {
+      if (plate) drop(s, 16);
+      plateIt(s);
+    } else if (y > 562 && x >= 118 && x <= 282 && cooked(s) && !plate)
+      plateIt(s);
     else if (y > 562) {
       drop(s, 20);
-      say(plate ? "Serve the bread first" : "Cook both sides first");
+      say(
+        plate
+          ? "Serve the bread first"
+          : cooked(s)
+            ? "Drop onto the bread"
+            : "Cook both sides first",
+      );
     } else if (
       dist < 14 ||
       (sy - y > 42 &&
@@ -703,27 +759,39 @@ stage.onpointerup = (e) => {
       if (p) Object.assign(s, p);
       drop(s, 40);
     }
-  } else if (drag === "sweep" && dist < 14) add(x, y);
-  else if (drag === "bread" && plate)
-    serve(
-      guests.find((g) => {
+  } else if (drag === "sweep" && dist < 14 && !swept.size) add(x, y);
+  else if (drag === "bread" && plate) {
+    if (dist < 14) serve();
+    else {
+      const target = guests.find((g) => {
         const r = g.el.getBoundingClientRect();
-        return e.clientX >= r.left && e.clientX <= r.right;
-      }),
-    );
-  else if (drag === "sauce" || drag === "onion") {
-    if ((drag === "sauce" && sauce) || (drag === "onion" && onions)) {
-      const s = plate!,
-        other = drag === "sauce" ? onions : sauce;
-      clearPlate();
-      plate = s;
-      s.live = true;
-      trail = [];
-      if (other) dress(drag === "sauce" ? "onion" : "sauce");
-    } else dress(drag);
+        return (
+          e.clientX >= r.left &&
+          e.clientX <= r.right &&
+          e.clientY >= r.top &&
+          e.clientY <= r.bottom
+        );
+      });
+      if (target) serve(target);
+      else say("Tap Serve or drag to a customer");
+    }
+  } else if (drag === "sauce" || drag === "onion") {
+    toggleTopping(drag);
   }
   drag = "";
 };
+function toggleTopping(drag: string) {
+  if ((drag === "sauce" && sauce) || (drag === "onion" && onions)) {
+    const s = plate!,
+      other = drag === "sauce" ? onions : sauce;
+    clearPlate();
+    plate = s;
+    s.live = true;
+    trail = [];
+    if (other) dress(drag === "sauce" ? "onion" : "sauce");
+  } else dress(drag);
+  trail = [];
+}
 $("#add").onclick = () => add();
 $("#serve").onclick = () => serve();
 $("#vision").onclick = () => {
@@ -853,7 +921,7 @@ function tick(dt: number) {
   clock += dt;
   rhythm();
   if (mode !== "Free" && elapsed >= eventAt) {
-    if (eventAt === 32 || eventAt === 112) {
+    if ((eventAt - 32) % 80 === 0) {
       while (guests.length < 3) guest();
       say("Tradie rush! Three orders on deck");
       note(196, 0.23);
@@ -885,6 +953,7 @@ function tick(dt: number) {
         combo = 0;
         say("Walk-off · " + miss + "/3");
         note(105, 0.35);
+        if (miss >= 3) break;
       }
     }
     if (miss >= 3 || (mode !== "Endless" && elapsed >= 180)) {
@@ -898,7 +967,7 @@ function tick(dt: number) {
   let count = 0;
   for (const s of food) {
     paint(s, dt);
-    if (s.live && s !== plate) count++;
+    if (s.live && s !== plate && !burnt(s)) count++;
   }
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -964,28 +1033,32 @@ function tick(dt: number) {
     ? "Tap onions or draw sauce from bottle · Tap to serve"
     : held
       ? "Flick up to toss · Drag to move · Drop cooked onto bread"
-      : !count
-        ? "Tap the grill to load  •  Left hot / right steady"
-        : food.some((s) => s.live && cooked(s))
-          ? "Tap LIFT to plate · Burnt? Tap to bin"
-          : "Tap at FLIP or sweep from an empty spot";
+      : food.some((s) => s.live && burnt(s))
+        ? "Tap BIN to clear burnt snags"
+        : !count
+          ? "Tap the grill to load  •  Left hot / right steady"
+          : food.some((s) => s.live && cooked(s))
+            ? "Tap LIFT to plate · Burnt? Tap to bin"
+            : "Tap at FLIP or sweep from an empty spot";
 }
-let last = 0;
+let last = 0,
+  frameId = 0;
 function loop(now: number) {
   if (!running) return;
-  tick(Math.min(0.065, (now - last) / 1000));
+  tick(clamp((now - last) / 1000, 0, 0.065));
   last = now;
-  if (running) requestAnimationFrame(loop);
+  if (running) frameId = requestAnimationFrame(loop);
 }
 function run() {
   running = true;
   last = performance.now();
-  requestAnimationFrame(loop);
+  frameId = requestAnimationFrame(loop);
 }
 function pause(done = false) {
   if (!running) return;
   cancel();
   running = false;
+  cancelAnimationFrame(frameId);
   ended = done;
   if (gas) {
     gas.gain.cancelScheduledValues(ac.currentTime);
@@ -1006,7 +1079,7 @@ function pause(done = false) {
       : "Shift complete";
   $("dialog p").textContent = done
     ? "$" + cash + " raised · " + served + " served · " + miss + " walked away"
-    : "Tap to flip or lift. Hold and slide to move. Flick up to toss. Swipe from empty metal across golden snags. Vision shows both sides.";
+    : "Tap to flip or lift. Hold and slide to move. Flick up to toss. Swipe from empty metal across golden snags. Vision shows both sides. Keyboard: 1–9 for snags, O for onions, S for sauce.";
   $("#resume").textContent = done ? "Play again" : "Resume";
   dialog.showModal();
 }
@@ -1039,13 +1112,17 @@ window.addEventListener("keydown", (e) => {
     pause();
     return;
   }
+  if (e.key.toLowerCase() === "o" || e.key.toLowerCase() === "s") {
+    toggleTopping(e.key.toLowerCase() === "o" ? "onion" : "sauce");
+    return;
+  }
   if (e.key === " " && document.activeElement === document.body) {
     e.preventDefault();
     add();
   }
   if (/^[1-9]$/.test(e.key)) {
     const s = food[Number(e.key) - 1];
-    if (!s.live) add();
+    if (!s.live) add(85, 350, s);
     else if (s !== plate && s !== held && !s.turn) {
       if (burnt(s)) {
         s.live = false;
@@ -1107,6 +1184,7 @@ async function start(which: string) {
     s.body.setEnabled(false);
   }
   mode = which;
+  day = perthDay();
   club = read("club");
   goal = mode === "Community" ? 40 + Math.min(12, club) * 5 : 60;
   eventAt = 32;
