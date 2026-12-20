@@ -90,7 +90,7 @@ function build() {
       mesh(new T.CylinderGeometry(4, 4, 3, 6), 0x737778, x, y, 14);
   box(400, 165, 15, 0xa56739, 200, 640, -11).material.map = grain;
   for (let y = 578; y < 725; y += 28) box(400, 1, 1, 0x613315, 200, y, -3);
-  for (let x of [60, 340]) {
+  for (let x of [60]) {
     mesh(new T.CylinderGeometry(49, 43, 14, 48), 0xb9c3c9, x, 673, 2);
     mesh(new T.CylinderGeometry(44, 44, 3, 48), 0x20282b, x, 673, 10);
   }
@@ -106,14 +106,21 @@ function build() {
     );
     onion.rotation.set(1.45, 0, a);
   }
-  for (const [r, h, y, c] of [
-    [24, 58, 34, 0xc50d14],
-    [19, 12, 68, 0xeb3022],
-    [12, 12, 79, 0xffe4c2],
-    [5, 17, 92, 0xf53a29],
-  ]) {
-    mesh(new T.CylinderGeometry(r === 5 ? 2 : r, r, h, 32), c, 340, 691, y);
-  }
+  for (const x of [311, 371])
+    for (const [r, h, y, c] of [
+      [24, 58, 34, 0xc50d14],
+      [19, 12, 68, 0xeb3022],
+      [12, 12, 79, 0xffe4c2],
+      [5, 17, 92, 0xf53a29],
+    ]) {
+      mesh(
+        new T.CylinderGeometry(r === 5 ? 2 : r, r, h, 32),
+        x === 311 || y === 79 ? c : y === 34 ? 0xffaf00 : 0xffdd24,
+        x,
+        689,
+        y,
+      );
+    }
   // Two curved crusts joined by a soft crumb base. Follow the snag's bend.
   for (const side of [0, -1, 1]) {
     const geo = new T.CapsuleGeometry(18, 94, 12, 32);
@@ -278,7 +285,8 @@ let mode = "",
   charge = 0,
   vision = true,
   onions = false,
-  sauce = false;
+  sauce = false,
+  mustard = false;
 let eventAt = 32,
   wind = 0,
   flourish = 0,
@@ -420,7 +428,7 @@ function flip(s: Snag) {
 function clearPlate() {
   if (plate) plate.live = false;
   plate = undefined;
-  onions = sauce = false;
+  onions = sauce = mustard = false;
   for (const m of garnish) {
     scene.remove(m);
     m.geometry.dispose();
@@ -449,8 +457,10 @@ function dress(kind: string) {
         ),
       );
   }
-  if (kind === "sauce" && !sauce) {
-    sauce = true;
+  if ((kind === "sauce" && !sauce) || (kind === "mustard" && !mustard)) {
+    const yellow = kind === "mustard";
+    if (yellow) mustard = true;
+    else sauce = true;
     garnish.push(
       line(
         trail.length > 3
@@ -458,17 +468,19 @@ function dress(kind: string) {
           : Array.from({ length: 13 }, (_, i) =>
               pos(
                 151 + i * 8,
-                666 + (i % 2 ? 7 : -7) - 0.003 * (i * 8 - 49) ** 2,
+                666 +
+                  (yellow ? -1 : 1) * (i % 2 ? 7 : -7) -
+                  0.003 * (i * 8 - 49) ** 2,
                 52,
               ),
             ),
         3,
-        0xe11710,
+        yellow ? 0xffc600 : 0xe11710,
       ),
     );
   }
   note(0, 0.25, 0.35);
-  if (ac && kind === "sauce") {
+  if (ac && kind !== "onion") {
     voice("effects", ac.currentTime, 485, 0.18, 0.14, "sine", 123);
     voice("effects", ac.currentTime + 0.12, 320, 0.12, 0.09, "sine", 92);
   } else note(195, 0.14);
@@ -506,42 +518,48 @@ type Guest = {
   max: number;
   onion: boolean;
   sauce: boolean;
+  mustard: boolean;
 };
 let guests: Guest[] = [];
-// Shuffle one balanced four-order deck per round from the Perth date.
+// Shuffle one balanced six-order deck per round from the Perth date.
 function dailyOrder(id: number) {
-  let state = (seed ^ Math.imul(1 + Math.floor(id / 4), 0x9e3779b9)) >>> 0;
-  const deck = [0, 1, 2, 3];
-  for (let i = 3; i > 0; i--) {
+  let state = (seed ^ Math.imul(1 + Math.floor(id / 6), 0x9e3779b9)) >>> 0;
+  const deck = [0, 1, 2, 3, 4, 6];
+  for (let i = deck.length - 1; i > 0; i--) {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0;
     const j = Math.floor((state / 4294967296) * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
-  return deck[id % 4];
+  return deck[id % deck.length];
 }
 function guest() {
   const id = serial++,
     code =
       mode === "Daily"
         ? dailyOrder(id)
-        : (seed + id * 7 + Math.floor(id / 3)) % 4;
+        : [0, 3, 4, 1, 6, 2][(seed + id + Math.floor(id / 6)) % 6];
   const onion = !!(code & 2),
     sauce = !!(code & 1),
+    mustard = !!(code & 4),
     max = Math.max(14, 30 - elapsed / 18);
   const el = document.createElement("button");
   el.innerHTML =
     "<span>" +
-    (onion
-      ? sauce
-        ? "Onions + sauce"
-        : "Onions"
-      : sauce
-        ? "Sauce"
-        : "Plain") +
+    (mustard
+      ? onion
+        ? "Onions + mustard"
+        : "Mustard"
+      : onion
+        ? sauce
+          ? "Onions + sauce"
+          : "Onions"
+        : sauce
+          ? "Sauce"
+          : "Plain") +
     '<b></b></span><i style="background-position:' +
     ((id + seed) % 3) * 50 +
     '% center"></i>';
-  const g = { el, life: max, max, onion, sauce };
+  const g = { el, life: max, max, onion, sauce, mustard };
   el.onclick = () => serve(g);
   $("#people").append(el);
   guests.push(g);
@@ -551,7 +569,9 @@ function remove(g: Guest) {
   guests = guests.filter((v) => v !== g);
 }
 function serve(
-  g = guests.find((o) => o.sauce === sauce && o.onion === onions) || guests[0],
+  g = guests.find(
+    (o) => o.mustard === mustard && o.sauce === sauce && o.onion === onions,
+  ) || guests[0],
 ) {
   if (!plate) {
     say("Tap a cooked snag to plate it");
@@ -561,7 +581,7 @@ function serve(
     say("Next customer coming up");
     return;
   }
-  if (g && (g.onion !== onions || g.sauce !== sauce)) {
+  if (g && (g.onion !== onions || g.sauce !== sauce || g.mustard !== mustard)) {
     say("Check the toppings · tap again to remove");
     note(120);
     combo = 0;
@@ -571,7 +591,11 @@ function serve(
   const nice = perfect(plate);
   combo = nice ? combo + 1 : 0;
   const amount =
-    3 + Number(onions) + Number(sauce) + (nice ? 2 : 0) + Math.min(4, combo);
+    3 +
+    Number(onions) +
+    Number(sauce || mustard) +
+    (nice ? 2 : 0) +
+    Math.min(4, combo);
   served++;
   cash += amount;
   say(
@@ -649,7 +673,8 @@ stage.onpointerdown = (e) => {
   swept.clear();
   trail = [];
   if (y > 562) {
-    drag = x < 118 ? "onion" : x > 282 ? "sauce" : "bread";
+    drag =
+      x < 118 ? "onion" : x >= 342 ? "mustard" : x > 282 ? "sauce" : "bread";
     return;
   }
   const s = nearest(x, y);
@@ -692,7 +717,7 @@ stage.onpointermove = (e) => {
   }
 
   if (
-    drag === "sauce" &&
+    (drag === "sauce" || drag === "mustard") &&
     plate &&
     x >= 144 &&
     x <= 256 &&
@@ -798,21 +823,27 @@ stage.onpointerup = (e) => {
       if (target) serve(target);
       else say("Tap Serve or drag to a customer");
     }
-  } else if (drag === "sauce" || drag === "onion") {
+  } else if (drag === "sauce" || drag === "mustard" || drag === "onion") {
     toggleTopping(drag);
   }
   drag = "";
 };
-function toggleTopping(drag: string) {
-  if ((drag === "sauce" && sauce) || (drag === "onion" && onions)) {
-    const s = plate!,
-      other = drag === "sauce" ? onions : sauce;
-    clearPlate();
-    plate = s;
-    s.live = true;
-    trail = [];
-    if (other) dress(drag === "sauce" ? "onion" : "sauce");
-  } else dress(drag);
+function toggleTopping(kind: string) {
+  if (!plate) {
+    say("Lift a cooked snag first");
+    return;
+  }
+  const keep = plate,
+    path = trail;
+  const withOnions = kind === "onion" ? !onions : onions;
+  const current = mustard ? "mustard" : sauce ? "sauce" : "";
+  const condiment = kind === "onion" ? current : kind === current ? "" : kind;
+  clearPlate();
+  plate = keep;
+  keep.live = true;
+  if (withOnions) dress("onion");
+  trail = path;
+  if (condiment) dress(condiment);
   trail = [];
 }
 $("#add").onclick = () => add();
@@ -962,6 +993,27 @@ function controls() {
       0.012,
     );
 }
+let theme: AudioBufferSourceNode | undefined;
+async function loadTheme() {
+  try {
+    const response = await fetch("saturday-grill.mp3");
+    if (!response.ok) return;
+    const buffer = await ac.decodeAudioData(await response.arrayBuffer());
+    const track = ac.createBufferSource();
+    track.buffer = buffer;
+    track.loop = true;
+    // Skip the encoder delay and repeat exactly sixteen bars.
+    track.loopStart = Math.max(0, buffer.duration - 32);
+    track.loopEnd = buffer.duration;
+    const gain = ac.createGain();
+    gain.gain.value = 0.24;
+    track.connect(gain).connect(buses.music);
+    track.start(ac.currentTime, track.loopStart);
+    theme = track;
+  } catch {
+    /* Keep procedural accompaniment when the asset is unavailable. */
+  }
+}
 function mix() {
   const limiter = ac.createDynamicsCompressor();
   limiter.threshold.value = -15;
@@ -985,6 +1037,7 @@ function mix() {
   level.gain.value = 0.16;
   hum.connect(air).connect(level).connect(buses.ambience);
   hum.start();
+  if (location.protocol !== "file:") void loadTheme();
   window.setInterval(score, 65);
 }
 function voice(
@@ -1045,7 +1098,7 @@ function score() {
       s = i % 8,
       root = [0, -3, -7, -5][Math.floor(i / 8)];
     const hz = (n: number) => 130.813 * 2 ** (n / 12);
-    if (!prefs.has("music")) {
+    if (!theme && !prefs.has("music")) {
       if (s % 2 === 0) {
         voice("music", t, hz(root), 0.42, 0.115);
         if (s % 4 === 0) voice("music", t, 145, 0.17, 0.14, "sine", 44);
@@ -1210,10 +1263,11 @@ function tick(dt: number) {
   $("#power").textContent =
     charge === 3 ? "Flip all!" : "Flip " + charge + "/3";
   $("#plate").textContent = plate
-    ? (onions ? "Onions " : "") + (sauce ? "Sauce" : "") || "Plain"
+    ? (onions ? "Onions " : "") +
+        (mustard ? "Mustard" : sauce ? "Sauce" : "") || "Plain"
     : "Hot dog bun";
   $("#tip").textContent = plate
-    ? "Tap onions or draw sauce from bottle · Tap to serve"
+    ? "Match toppings · Tap a bottle to swap sauces"
     : held
       ? "Flick up to toss · Drag to move · Drop cooked into bun"
       : food.some((s) => s.live && burnt(s))
@@ -1265,7 +1319,7 @@ function pause(done = false) {
       : "Shift complete";
   $("dialog p").textContent = done
     ? "$" + cash + " raised · " + served + " served · " + miss + " walked away"
-    : "Tap to flip or lift. Hold and slide to move. Flick up to toss. Swipe from empty metal across golden snags. Vision shows both sides. Keyboard: 1–9 for snags, O for onions, S for sauce.";
+    : "Tap to flip or lift. Hold and slide to move. Flick up to toss. Swipe from empty metal across golden snags. Vision shows both sides. Keyboard: 1–9 for snags, O for onions, S for sauce, M for mustard.";
   $("#resume").textContent = done ? "Play again" : "Resume";
   dialog.showModal();
 }
@@ -1293,6 +1347,10 @@ window.addEventListener("keydown", (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !running) return;
   if (e.key === "Escape") {
     pause();
+    return;
+  }
+  if (e.key.toLowerCase() === "m") {
+    toggleTopping("mustard");
     return;
   }
   if (e.key.toLowerCase() === "o" || e.key.toLowerCase() === "s") {

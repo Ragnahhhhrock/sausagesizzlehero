@@ -117,6 +117,7 @@ try {
       const order = await p.locator("#people span").first().textContent();
       orders.push(order);
       if (order.includes("Onions")) await tap(60, 650);
+      if (order.toLowerCase().includes("mustard")) await tap(371, 650);
       if (order.toLowerCase().includes("sauce")) await tap(340, 650);
       await click("#serve");
       await step(60);

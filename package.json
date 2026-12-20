@@ -24,6 +24,7 @@
     "three": "0.160.1"
   },
   "devDependencies": {
+    "@breezystack/lamejs": "1.2.7",
     "@types/three": "0.160.0",
     "esbuild": "0.28.2",
     "playwright-core": "1.66.0",

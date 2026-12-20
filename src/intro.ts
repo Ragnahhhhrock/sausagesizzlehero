@@ -3,11 +3,7 @@ const tips = [
   ["Load the grill", "Tap an empty spot to add a snag.", ""],
   ["Flip the snag", "When FLIP appears, tap the snag to turn it.", "FLIP"],
   ["Lift into the bun", "Wait for LIFT, then tap the snag again.", "LIFT"],
-  [
-    "Match the order",
-    "Tap onions or sauce if requested. Tap again to remove.",
-    "",
-  ],
+  ["Match the order", "Tap onions, sauce or mustard to match the order.", ""],
   [
     "Serve it up",
     "Tap the customer or press Serve. Try Free Cook for practice.",
