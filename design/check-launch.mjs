@@ -2,7 +2,11 @@
 import fs from 'node:fs'
 const site='https://sausagesizzlehero.com/'
 const base=process.env.GAME_URL||'http://127.0.0.1:8789/'
-for(const path of ['','arcade','classic/']){
+for(const path of ['arcade','arcade.html','classic','classic/','classic/index.html']){
+ const res=await fetch(base+path)
+ assert.equal(res.url,base)
+}
+for(const path of ['']){
  const res=await fetch(base+path,{headers:{'User-Agent':'Twitterbot/1.0'}})
  assert.equal(res.status,200)
  const html=await res.text()

@@ -2,7 +2,7 @@
 
 The first-person game lives in public/index.html. Start with Free Cook to learn the tongs. Tap empty iron to load, hold and slide to move, flick upward to toss, or sweep from empty metal across FLIP labels. The left side cooks faster. Tap LIFT or drag onto bread. Tap onions, draw sauce from the bottle and tap a customer. Tap a topping again to remove it. All funds are fictional.
 
-Saturday and Community run for three minutes or until three walk-offs. Daily uses a shared Perth-date order sequence. Endless continues until three walk-offs. The browser stores personal bests and campaign progress. Arcade and Classic remain available.
+Saturday and Community run for three minutes or until three walk-offs. Daily uses a shared Perth-date order sequence. Endless continues until three walk-offs. The browser stores personal bests and campaign progress. Arcade and Classic are archived. Their public URLs redirect to the current game.
 
 ## Development
 

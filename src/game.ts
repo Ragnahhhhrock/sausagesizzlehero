@@ -1414,7 +1414,7 @@ async function start(which: string) {
       for (let i = 0; i < 9; i++) food.push(makeSnag());
     } catch (err) {
       console.error(err);
-      location.href = "arcade.html";
+      $("#best").textContent = "The grill couldn’t start. Check WebGL support and reload to try again.";
       return;
     }
     buttons.forEach((b) => (b.disabled = false));
