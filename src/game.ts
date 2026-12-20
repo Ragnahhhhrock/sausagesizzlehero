@@ -114,18 +114,35 @@ function build() {
   ]) {
     mesh(new T.CylinderGeometry(r === 5 ? 2 : r, r, h, 32), c, 340, 691, y);
   }
-  for (let i = 0; i < 3; i++) {
-    const bread = box(
-      144,
-      88,
-      8,
-      i === 2 ? 0xffdf9e : 0xbc702e,
-      200,
-      668,
-      i * 7,
-    );
-    bread.rotation.y = -0.09;
-    bread.material.map = grain;
+  // Two curved crusts joined by a soft crumb base. Follow the snag's bend.
+  for (const side of [0, -1, 1]) {
+    const geo = new T.CapsuleGeometry(18, 94, 12, 32);
+    geo.rotateZ(Math.PI / 2);
+    const v = geo.attributes.position,
+      colors = [];
+    for (let i = 0; i < v.count; i++) {
+      const x = v.getX(i),
+        y = v.getY(i),
+        z = v.getZ(i);
+      const inner = clamp((-side * z + 2) / 9, 0, 1);
+      const toast = new T.Color(0xbc5715).lerp(
+        new T.Color(0xffb443),
+        clamp(y / 18, 0, 1),
+      );
+      toast.lerp(new T.Color(0xffe1a4), side ? inner : 1);
+      colors.push(toast.r, toast.g, toast.b);
+      const bend = x * x * 0.0035;
+      v.setXYZ(i, x, y * (side ? 1 : 0.48), z * (side ? 0.87 : 1.7) - bend);
+    }
+    geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const bun = mesh(geo, 0xffffff, 200, 666 + side * 16, side ? 16 : 7);
+    bun.material.vertexColors = true;
+    bun.material.map = grain;
+    bun.material.bumpMap = grain;
+    bun.material.bumpScale = 0.75;
+    bun.material.shininess = 9;
+    bun.material.specular.set(0x28140a);
   }
 }
 const tongs = new T.Group(),
@@ -259,7 +276,7 @@ let mode = "",
   combo = 0,
   served = 0,
   charge = 0,
-  vision = false,
+  vision = true,
   onions = false,
   sauce = false;
 let eventAt = 32,
@@ -414,7 +431,7 @@ function clearPlate() {
 let trail: T.Vector3[] = [];
 function dress(kind: string) {
   if (!plate) {
-    say("Lift a cooked snag onto the bread first");
+    say("Lift a cooked snag onto the bun first");
     return;
   }
   if (kind === "onion" && !onions) {
@@ -567,7 +584,7 @@ function serve(
 }
 function plateIt(s: Snag) {
   if (plate) {
-    say("Serve the bread first");
+    say("Serve the bun first");
     return;
   }
   plate = s;
@@ -748,9 +765,9 @@ stage.onpointerup = (e) => {
       drop(s, 20);
       say(
         plate
-          ? "Serve the bread first"
+          ? "Serve the bun first"
           : cooked(s)
-            ? "Drop onto the bread"
+            ? "Drop onto the bun"
             : "Cook both sides first",
       );
     } else if (
@@ -800,10 +817,12 @@ function toggleTopping(drag: string) {
 }
 $("#add").onclick = () => add();
 $("#serve").onclick = () => serve();
-$("#vision").onclick = () => {
-  vision = !vision;
+function setVision(enabled: boolean) {
+  vision = enabled;
+  $("#vision").setAttribute("aria-pressed", String(vision));
   $("#vision").textContent = vision ? "Vision ✓" : "Vision";
-};
+}
+$("#vision").onclick = () => setVision(!vision);
 $("#power").onclick = () => {
   if (charge < 3) {
     say("Land 3 golden flips to charge");
@@ -1192,11 +1211,11 @@ function tick(dt: number) {
     charge === 3 ? "Flip all!" : "Flip " + charge + "/3";
   $("#plate").textContent = plate
     ? (onions ? "Onions " : "") + (sauce ? "Sauce" : "") || "Plain"
-    : "Bread";
+    : "Hot dog bun";
   $("#tip").textContent = plate
     ? "Tap onions or draw sauce from bottle · Tap to serve"
     : held
-      ? "Flick up to toss · Drag to move · Drop cooked onto bread"
+      ? "Flick up to toss · Drag to move · Drop cooked into bun"
       : food.some((s) => s.live && burnt(s))
         ? "Tap BIN to clear burnt snags"
         : !count
@@ -1355,8 +1374,7 @@ async function start(which: string) {
   lastTap = -1;
   wind = flourish = 0;
   trail = [];
-  vision = false;
-  $("#vision").textContent = "Vision";
+  setVision(true);
   serial = next = elapsed = cash = charge = combo = miss = served = clock = 0;
   ended = false;
   seed =

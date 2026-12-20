@@ -217,6 +217,11 @@
     }
     #tools button:first-child {
       background: #c51223;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
     }
     #tools button:last-child {
       background: #ffcc47;
@@ -659,13 +664,28 @@
             stroke-width="4"
           />
           <g class="meal">
-            <path
-              class="bread"
-              d="M29 42Q28 32 40 32H120Q134 32 130 46L135 76Q142 92 127 92H33Q18 92 25 76Z"
-              fill="#fff0c2"
-              stroke="#dc8d36"
-              stroke-width="6"
-            />
+            <g class="bread" fill="none" stroke-linecap="round">
+              <path
+                d="M37 55Q80 76 123 55"
+                stroke="#b45418"
+                stroke-width="56"
+              />
+              <path
+                d="M37 53Q80 74 123 53"
+                stroke="#ffbc54"
+                stroke-width="52"
+              />
+              <path
+                d="M37 53Q80 74 123 53"
+                stroke="#ffe7ae"
+                stroke-width="36"
+              />
+              <path
+                d="M36 32L50 38M59 41L75 43"
+                stroke="#fff2c0"
+                stroke-width="4"
+              />
+            </g>
             <g class="snag">
               <path
                 d="M38 54Q80 77 122 54"
@@ -782,11 +802,31 @@
     <div id="tip"></div>
     <div id="notice" role="status"></div>
     <div id="labels">
-      <span>ONIONS</span><span id="plate">BREAD</span><span>SAUCE</span>
+      <span>ONIONS</span><span id="plate">HOT DOG BUN</span><span>SAUCE</span>
     </div>
     <div id="tools">
-      <button id="add">+ Snag</button><button id="vision">Vision</button
-      ><button id="power">Mighty flip</button><button id="serve">Serve</button>
+      <button id="add">
+        <svg
+          aria-hidden="true"
+          width="36"
+          height="28"
+          viewBox="0 0 48 36"
+          fill="none"
+          stroke-linecap="round"
+        >
+          <path d="M10 14Q26 33 38 10" stroke="#fff3d5" stroke-width="19" />
+          <path d="M10 14Q26 33 38 10" stroke="#782313" stroke-width="15" />
+          <path d="M10 13Q26 32 38 9" stroke="#ef7936" stroke-width="11" />
+          <path
+            d="M18 16l-4 7m12-5-2 8m9-12 3 7"
+            stroke="#842810"
+            stroke-width="3"
+          />
+          <path d="M9 10l4 4m21-4 2-3" stroke="#ffdb8a" stroke-width="3" />
+        </svg>
+        + Snag</button
+      ><button id="vision">Vision</button><button id="power">Mighty flip</button
+      ><button id="serve">Serve</button>
     </div>
   </section>
   <dialog>
@@ -800,5 +840,5 @@
     <button id="resume" class="red">Resume</button
     ><button id="sound">Sound on</button><button id="home">Menu</button>
   </dialog>
-  <script defer src="game.js?v=grill3"></script>
+  <script defer src="game.js?v=grill4"></script>
 </html>
